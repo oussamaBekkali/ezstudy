@@ -56,6 +56,8 @@ class StudySessionController extends Controller
      */
     public function show(StudySession $studySession): View
     {
+        $studySession->load(['resources' => fn ($query) => $query->latest()]);
+
         return view('study-sessions.show', ['studySession' => $studySession]);
     }
 
