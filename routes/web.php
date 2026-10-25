@@ -12,5 +12,6 @@ Route::prefix('study-sessions/{study_session}')->name('study-sessions.resources.
     Route::post('resources', [ResourceController::class, 'store'])->name('store');
     Route::get('resources/{resource}', [ResourceController::class, 'show'])->name('show');
     Route::get('resources/{resource}/download', [ResourceController::class, 'download'])->name('download');
+    Route::post('resources/{resource}/process', [ResourceController::class, 'process'])->name('process');
     Route::delete('resources/{resource}', [ResourceController::class, 'destroy'])->name('destroy');
 });

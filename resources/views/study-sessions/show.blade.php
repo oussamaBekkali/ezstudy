@@ -64,6 +64,9 @@
                                         <span class="inline-flex items-center rounded-md px-2.5 py-1 text-xs font-semibold {{ $resource->badgeClasses() }}">
                                             {{ $resource->typeLabel() }}
                                         </span>
+                                        <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium {{ $resource->processing_status->badgeClasses() }}">
+                                            {{ $resource->processing_status->label() }}
+                                        </span>
                                         @if ($resource->isFile() && $resource->humanFileSize())
                                             <span class="text-xs text-muted">{{ $resource->humanFileSize() }}</span>
                                         @endif

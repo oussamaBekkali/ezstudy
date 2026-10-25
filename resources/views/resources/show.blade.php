@@ -15,6 +15,25 @@
                 <span class="inline-flex rounded-md bg-progress px-3 py-1 text-xs font-semibold text-brand">
                     {{ $studySession->topic }}
                 </span>
+                <span class="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold {{ $resource->processing_status->badgeClasses() }}">
+                    @if ($resource->isProcessed())
+                        <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="20 6 9 17 4 12" />
+                        </svg>
+                    @elseif ($resource->isFailed())
+                        <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="10" />
+                            <line x1="12" y1="8" x2="12" y2="12" />
+                            <line x1="12" y1="16" x2="12.01" y2="16" />
+                        </svg>
+                    @elseif ($resource->isProcessing())
+                        <span class="relative flex size-2">
+                            <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-marigold opacity-75"></span>
+                            <span class="relative inline-flex size-2 rounded-full bg-[#B8860B]"></span>
+                        </span>
+                    @endif
+                    {{ $resource->processing_status->label() }}
+                </span>
             </div>
 
             <h1 id="resource-heading" class="mt-4 break-words text-3xl font-semibold leading-tight sm:text-4xl">
@@ -23,6 +42,12 @@
 
             <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
                 <span>Added {{ $resource->created_at->format('M j, Y \a\t g:i A') }}</span>
+                @if ($resource->processed_at)
+                    <span>• Processed {{ $resource->processed_at->format('M j, Y \a\t g:i A') }}</span>
+                @endif
+                @if ($resource->isProcessed())
+                    <span>• {{ $resource->chunks->count() }} {{ \Illuminate\Support\Str::plural('chunk', $resource->chunks->count()) }}</span>
+                @endif
                 @if ($resource->isFile())
                     @if ($resource->original_filename)
                         <span>• File: {{ $resource->original_filename }}</span>
@@ -33,20 +58,38 @@
                 @endif
             </div>
 
-            @if ($resource->isText() || $resource->isTxt())
-                <div class="mt-8">
-                    <h2 class="text-sm font-semibold text-ink">Resource content</h2>
-                    <div class="mt-3 rounded-lg border border-border bg-page p-5 sm:p-6">
-                        @if ($resource->content)
-                            <div class="whitespace-pre-wrap break-words font-sans text-base leading-7 text-ink">
-                                {{ $resource->content }}
-                            </div>
-                        @else
-                            <p class="text-sm text-muted">No content available for this resource.</p>
-                        @endif
+            @if ($resource->isFailed())
+                <div class="mt-6 rounded-lg border border-coral/30 bg-coral/5 p-5" role="alert">
+                    <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                        <div>
+                            <h2 class="text-sm font-semibold text-coral">Processing could not be completed</h2>
+                            <p class="mt-1 text-sm text-ink">{{ $resource->processing_error }}</p>
+                        </div>
+                        <form action="{{ route('study-sessions.resources.process', [$studySession, $resource]) }}" method="POST">
+                            @csrf
+                            <button type="submit" class="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-coral px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-coral/90 focus-visible:outline-offset-4">
+                                <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M21 2v6h-6M3 12a9 9 0 0 1 15-6.7L21 8M3 22v-6h6M21 12a9 9 0 0 1-15 6.7L3 16" />
+                                </svg>
+                                Retry processing
+                            </button>
+                        </form>
                     </div>
                 </div>
-            @elseif ($resource->isPdf())
+            @endif
+
+            @if ($resource->content)
+                <div class="mt-8">
+                    <h2 class="text-sm font-semibold text-ink">
+                        {{ $resource->isPdf() ? 'Extracted text content' : 'Resource content' }}
+                    </h2>
+                    <div class="mt-3 rounded-lg border border-border bg-page p-5 sm:p-6">
+                        <div class="whitespace-pre-wrap break-words font-sans text-base leading-7 text-ink">
+                            {{ $resource->content }}
+                        </div>
+                    </div>
+                </div>
+            @elseif ($resource->isPdf() && ! $resource->isFailed())
                 <div class="mt-8 rounded-lg border border-border bg-page p-5 sm:p-6">
                     <div class="flex items-start gap-4">
                         <span class="grid size-12 shrink-0 place-items-center rounded-lg bg-coral/10 text-coral" aria-hidden="true">
@@ -64,11 +107,45 @@
                                 PDF Document • {{ $resource->humanFileSize() ?? 'Original file' }}
                             </p>
                             <p class="mt-3 text-xs leading-5 text-muted">
-                                Stored securely in private storage. PDF text extraction is reserved for future AI processing.
+                                Stored securely in private storage.
                             </p>
                         </div>
                     </div>
                 </div>
+            @endif
+
+            @if ($resource->isProcessed() && $resource->chunks->isNotEmpty())
+                <section class="mt-8 border-t border-border pt-6" aria-labelledby="chunks-heading">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h2 id="chunks-heading" class="text-base font-semibold text-ink">
+                                Generated content chunks
+                                <span class="ml-2 inline-flex items-center rounded-full bg-progress px-2.5 py-0.5 text-xs font-semibold text-brand">
+                                    {{ $resource->chunks->count() }}
+                                </span>
+                            </h2>
+                            <p class="mt-1 text-xs text-muted">
+                                Prepared text segments with contextual overlap, ready for future AI lesson generation.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 space-y-3">
+                        @foreach ($resource->chunks as $chunk)
+                            <div class="rounded-lg border border-border bg-page p-4">
+                                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2">
+                                    <span class="text-xs font-semibold text-brand">Chunk #{{ $chunk->sequence + 1 }}</span>
+                                    <span class="text-xs text-muted">
+                                        {{ $chunk->character_count }} characters • {{ $chunk->word_count }} words
+                                    </span>
+                                </div>
+                                <div class="mt-2.5 whitespace-pre-wrap break-words font-sans text-sm leading-6 text-ink">
+                                    {{ $chunk->content }}
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                </section>
             @endif
 
             <div class="mt-8 flex flex-wrap items-center gap-3 border-t border-border pt-6">
@@ -82,6 +159,17 @@
                         Download file
                     </a>
                 @endif
+
+                <form action="{{ route('study-sessions.resources.process', [$studySession, $resource]) }}" method="POST">
+                    @csrf
+                    <button type="submit" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-page focus-visible:outline-offset-4">
+                        <svg class="size-4 text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M21 2v6h-6M3 12a9 9 0 0 1 15-6.7L21 8M3 22v-6h6M21 12a9 9 0 0 1-15 6.7L3 16" />
+                        </svg>
+                        Reprocess
+                    </button>
+                </form>
+
                 <x-delete-resource-button :study-session="$studySession" :resource="$resource" />
             </div>
         </div>

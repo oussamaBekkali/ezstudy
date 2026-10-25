@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreResourceRequest;
 use App\Models\Resource;
 use App\Models\StudySession;
+use App\Services\ResourceProcessingService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\UploadedFile;
@@ -13,6 +14,10 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ResourceController extends Controller
 {
+    public function __construct(
+        protected ResourceProcessingService $processingService
+    ) {}
+
     /**
      * Show the form for creating a new resource for a study session.
      */
@@ -24,7 +29,7 @@ class ResourceController extends Controller
     }
 
     /**
-     * Store a newly created resource in storage.
+     * Store a newly created resource in storage and trigger processing.
      */
     public function store(StoreResourceRequest $request, StudySession $studySession): RedirectResponse
     {
@@ -32,11 +37,13 @@ class ResourceController extends Controller
         $type = $validated['type'];
 
         if ($type === 'text') {
-            $studySession->resources()->create([
+            $resource = $studySession->resources()->create([
                 'title' => $validated['title'],
                 'type' => 'text',
                 'content' => $validated['content'],
             ]);
+
+            $this->processingService->process($resource);
 
             return to_route('study-sessions.show', $studySession)
                 ->with('status', 'Text note added.');
@@ -58,7 +65,7 @@ class ResourceController extends Controller
                 }
             }
 
-            $studySession->resources()->create([
+            $resource = $studySession->resources()->create([
                 'title' => $validated['title'],
                 'type' => $type,
                 'content' => $content,
@@ -67,6 +74,8 @@ class ResourceController extends Controller
                 'mime_type' => $file->getClientMimeType(),
                 'file_size' => $file->getSize(),
             ]);
+
+            $this->processingService->process($resource);
         } catch (\Throwable $e) {
             Storage::disk('local')->delete($storedPath);
             throw $e;
@@ -85,10 +94,29 @@ class ResourceController extends Controller
     {
         abort_unless($resource->study_session_id === $studySession->id, 404);
 
+        $resource->load(['chunks' => fn ($query) => $query->orderBy('sequence')]);
+
         return view('resources.show', [
             'studySession' => $studySession,
             'resource' => $resource,
         ]);
+    }
+
+    /**
+     * Reprocess an existing resource.
+     */
+    public function process(StudySession $studySession, Resource $resource): RedirectResponse
+    {
+        abort_unless($resource->study_session_id === $studySession->id, 404);
+
+        $this->processingService->process($resource);
+
+        $message = $resource->isProcessed()
+            ? 'Resource reprocessed successfully.'
+            : 'Resource processing encountered an issue.';
+
+        return to_route('study-sessions.resources.show', [$studySession, $resource])
+            ->with('status', $message);
     }
 
     /**

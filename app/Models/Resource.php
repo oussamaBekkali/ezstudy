@@ -2,11 +2,13 @@
 
 namespace App\Models;
 
+use App\Enums\ProcessingStatus;
 use Database\Factories\ResourceFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
@@ -19,6 +21,9 @@ use Illuminate\Support\Facades\Storage;
     'original_filename',
     'mime_type',
     'file_size',
+    'processing_status',
+    'processing_error',
+    'processed_at',
 ])]
 class Resource extends Model
 {
@@ -34,6 +39,8 @@ class Resource extends Model
     {
         return [
             'file_size' => 'integer',
+            'processing_status' => ProcessingStatus::class,
+            'processed_at' => 'datetime',
         ];
     }
 
@@ -45,6 +52,16 @@ class Resource extends Model
     public function studySession(): BelongsTo
     {
         return $this->belongsTo(StudySession::class);
+    }
+
+    /**
+     * Get the chunks for the resource.
+     *
+     * @return HasMany<ResourceChunk, $this>
+     */
+    public function chunks(): HasMany
+    {
+        return $this->hasMany(ResourceChunk::class)->orderBy('sequence');
     }
 
     /**
@@ -103,6 +120,38 @@ class Resource extends Model
             'txt' => 'bg-marigold/20 text-[#6B4F00]',
             default => 'bg-page text-muted',
         };
+    }
+
+    /**
+     * Check if processing is pending.
+     */
+    public function isPending(): bool
+    {
+        return $this->processing_status === ProcessingStatus::Pending;
+    }
+
+    /**
+     * Check if processing is in progress.
+     */
+    public function isProcessing(): bool
+    {
+        return $this->processing_status === ProcessingStatus::Processing;
+    }
+
+    /**
+     * Check if processing has completed successfully.
+     */
+    public function isProcessed(): bool
+    {
+        return $this->processing_status === ProcessingStatus::Processed;
+    }
+
+    /**
+     * Check if processing has failed.
+     */
+    public function isFailed(): bool
+    {
+        return $this->processing_status === ProcessingStatus::Failed;
     }
 
     /**

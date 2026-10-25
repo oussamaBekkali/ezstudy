@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\ProcessingStatus;
 use App\Models\Resource;
 use App\Models\StudySession;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -27,6 +28,9 @@ class ResourceFactory extends Factory
             'original_filename' => null,
             'mime_type' => null,
             'file_size' => null,
+            'processing_status' => ProcessingStatus::Pending,
+            'processing_error' => null,
+            'processed_at' => null,
         ];
     }
 
@@ -57,6 +61,42 @@ class ResourceFactory extends Factory
             'original_filename' => 'notes.txt',
             'mime_type' => 'text/plain',
             'file_size' => 2048,
+        ]);
+    }
+
+    /**
+     * Indicate that the resource is processed.
+     */
+    public function processed(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'processing_status' => ProcessingStatus::Processed,
+            'processing_error' => null,
+            'processed_at' => now(),
+        ]);
+    }
+
+    /**
+     * Indicate that the resource is currently processing.
+     */
+    public function processing(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'processing_status' => ProcessingStatus::Processing,
+            'processing_error' => null,
+            'processed_at' => null,
+        ]);
+    }
+
+    /**
+     * Indicate that the resource processing has failed.
+     */
+    public function failed(?string $error = 'Extraction failed.'): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'processing_status' => ProcessingStatus::Failed,
+            'processing_error' => $error,
+            'processed_at' => null,
         ]);
     }
 }
