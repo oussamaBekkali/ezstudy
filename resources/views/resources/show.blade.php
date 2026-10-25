@@ -148,6 +148,157 @@
                 </section>
             @endif
 
+            @if ($resource->isPdf())
+                <section class="mt-8 border-t border-border pt-6" aria-labelledby="vision-qa-heading">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h2 id="vision-qa-heading" class="flex items-center gap-2 text-base font-semibold text-ink">
+                                <svg class="size-5 text-brand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                                    <circle cx="12" cy="12" r="3" />
+                                </svg>
+                                Ask Questions (Groq Vision)
+                            </h2>
+                            <p class="mt-1 text-xs text-muted">
+                                Renders and analyzes your original PDF pages with Groq Vision to improve comprehension of Arabic, French, and English documents.
+                            </p>
+                        </div>
+                    </div>
+
+                    @if ($errors->has('vision'))
+                        <div class="mt-4 rounded-lg border border-coral/30 bg-coral/5 p-4 text-sm text-coral" role="alert">
+                            {{ $errors->first('vision') }}
+                        </div>
+                    @endif
+
+                    <form id="vision-qa-form" action="{{ route('study-sessions.resources.ask', [$studySession, $resource]) }}" method="POST" class="mt-4 space-y-4">
+                        @csrf
+
+                        <div>
+                            <label for="question" class="block text-xs font-semibold uppercase tracking-wider text-muted">
+                                Question <span class="text-coral">*</span>
+                            </label>
+                            <textarea
+                                id="question"
+                                name="question"
+                                rows="3"
+                                required
+                                placeholder="e.g. What are the main concepts in these pages? Or ask in Arabic: ما هي النقاط الرئيسية في هذا المستند؟"
+                                class="mt-1.5 w-full rounded-lg border border-border bg-page px-3.5 py-2.5 text-sm text-ink placeholder:text-muted/60 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand @error('question') border-coral @enderror"
+                            >{{ old('question', session('vision_question')) }}</textarea>
+                            @error('question')
+                                <p class="mt-1 text-xs text-coral">{{ $message }}</p>
+                            @enderror
+                        </div>
+
+                        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div>
+                                <label for="answer_language" class="block text-xs font-semibold uppercase tracking-wider text-muted">
+                                    Answer Language
+                                </label>
+                                <select
+                                    id="answer_language"
+                                    name="answer_language"
+                                    class="mt-1.5 w-full rounded-lg border border-border bg-page px-3.5 py-2.5 text-sm text-ink focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+                                >
+                                    <option value="source" @selected(old('answer_language', session('vision_language', 'source')) === 'source')>
+                                        Follow document's language (default)
+                                    </option>
+                                    <option value="en" @selected(old('answer_language', session('vision_language')) === 'en')>
+                                        English
+                                    </option>
+                                    <option value="fr" @selected(old('answer_language', session('vision_language')) === 'fr')>
+                                        French
+                                    </option>
+                                    <option value="ar" @selected(old('answer_language', session('vision_language')) === 'ar')>
+                                        Arabic (العربية)
+                                    </option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label for="pages" class="block text-xs font-semibold uppercase tracking-wider text-muted">
+                                    Pages to Analyze (Max 3)
+                                </label>
+                                <input
+                                    type="text"
+                                    id="pages"
+                                    name="pages"
+                                    value="{{ old('pages', session('vision_pages', '1')) }}"
+                                    placeholder="e.g. 1 or 1,2 or 1-3"
+                                    class="mt-1.5 w-full rounded-lg border border-border bg-page px-3.5 py-2.5 text-sm text-ink placeholder:text-muted/60 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand @error('pages') border-coral @enderror"
+                                />
+                                <p class="mt-1 text-[11px] text-muted">
+                                    Up to 3 pages per question. Default is page 1.
+                                </p>
+                                @error('pages')
+                                    <p class="mt-1 text-xs text-coral">{{ $message }}</p>
+                                @enderror
+                            </div>
+                        </div>
+
+                        <div class="flex justify-end pt-1">
+                            <button
+                                type="submit"
+                                id="vision-submit-button"
+                                class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-brand px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-hover focus-visible:outline-offset-4 disabled:opacity-50"
+                            >
+                                <svg id="vision-submit-spinner" class="hidden size-4 animate-spin text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+                                </svg>
+                                <span id="vision-submit-text">Ask Groq Vision</span>
+                            </button>
+                        </div>
+                    </form>
+
+                    @if (session('vision_answer'))
+                        <div class="mt-6 rounded-lg border border-border bg-page p-5 sm:p-6" id="vision-answer-block">
+                            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3">
+                                <div class="flex items-center gap-2">
+                                    <span class="inline-flex items-center rounded-md bg-progress px-2.5 py-1 text-xs font-semibold text-brand">
+                                        AI Answer
+                                    </span>
+                                    @if (session('vision_selected_pages'))
+                                        <span class="text-xs text-muted">
+                                            Pages examined: {{ implode(', ', (array) session('vision_selected_pages')) }}
+                                        </span>
+                                    @endif
+                                </div>
+                            </div>
+
+                            @php
+                                $answer = session('vision_answer');
+                                $isArabic = (bool) preg_match('/\p{Arabic}/u', $answer);
+                            @endphp
+
+                            <div
+                                class="mt-4 whitespace-pre-wrap break-words font-sans text-base leading-7 text-ink {{ $isArabic ? 'text-right' : 'text-left' }}"
+                                dir="{{ $isArabic ? 'rtl' : 'ltr' }}"
+                                lang="{{ $isArabic ? 'ar' : 'en' }}"
+                                style="unicode-bidi: plaintext;"
+                            >{{ $answer }}</div>
+                        </div>
+                    @endif
+
+                    <script>
+                        document.addEventListener('DOMContentLoaded', function () {
+                            const form = document.getElementById('vision-qa-form');
+                            const button = document.getElementById('vision-submit-button');
+                            const spinner = document.getElementById('vision-submit-spinner');
+                            const text = document.getElementById('vision-submit-text');
+
+                            if (form && button) {
+                                form.addEventListener('submit', function () {
+                                    button.disabled = true;
+                                    if (spinner) spinner.classList.remove('hidden');
+                                    if (text) text.textContent = 'Analyzing with Groq Vision...';
+                                });
+                            }
+                        });
+                    </script>
+                </section>
+            @endif
+
             <div class="mt-8 flex flex-wrap items-center gap-3 border-t border-border pt-6">
                 @if ($resource->isFile())
                     <a href="{{ route('study-sessions.resources.download', [$studySession, $resource]) }}" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-hover focus-visible:outline-offset-4">

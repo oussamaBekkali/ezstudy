@@ -35,4 +35,12 @@ return [
         ],
     ],
 
+    'groq' => [
+        'api_key' => env('GROQ_API_KEY'),
+        'vision_model' => env('GROQ_VISION_MODEL', 'qwen/qwen3.8-27b'),
+        'timeout' => (int) env('GROQ_TIMEOUT', 60),
+        'connect_timeout' => (int) env('GROQ_CONNECT_TIMEOUT', 10),
+        'ca_bundle' => env('GROQ_CA_BUNDLE'),
+    ],
+
 ];
